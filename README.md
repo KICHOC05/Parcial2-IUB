@@ -1,6 +1,6 @@
-# Nombre del Proyecto
+# Proyecto Zapateria
 
-Descripción breve de tu proyecto.
+Proyecto Parcial 2 materia de Diseño y Desarrollo de Software.
 
 ## Vista previa
 
