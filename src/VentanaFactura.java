@@ -1,5 +1,3 @@
-package help;
-
 /**
  *
  * @author Nazir
@@ -10,6 +8,7 @@ public class VentanaFactura extends javax.swing.JFrame {
 
     public VentanaFactura() {
         initComponents();
+        configurar();
     }
 
     @SuppressWarnings("unchecked")
@@ -224,6 +223,168 @@ public class VentanaFactura extends javax.swing.JFrame {
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
+
+    private javax.swing.JComboBox<Pedido> pedidoCombo;
+
+    private void configurar() {
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+        pedidoCombo = Utilidades.combo(this, Fondo, "Pedido:", Almacen.pedidos,
+                p -> p.getNumeroPedido() + " - " + p.getCliente().getNombre());
+        Utilidades.refrescarAlActivar(this,
+                () -> Utilidades.recargarCombo(pedidoCombo, Almacen.pedidos));
+        Utilidades.conectar(new javax.swing.JButton[]{btn_adicionar, btn_mostrar, btn_buscar,
+            btn_actualizar, btn_eliminar, btn_ordenarAscendente, btn_ordenarDescendente,
+            btn_copiar, btn_importar, btn_exportar},
+            new Runnable[]{this::adicionar, this::mostrar, this::buscar, this::actualizar,
+                this::eliminar, this::ordenarAscendente, this::ordenarDescendente,
+                this::copiar, this::importar, this::exportar});
+        setLocationRelativeTo(null);
+    }
+
+    private boolean datosObligatorios() {
+        if (!Utilidades.validar(this,
+                new javax.swing.JTextField[]{input_numeroFactura, input_fechaEmision,
+                    input_subtotal, input_impuestos, input_metodoPago},
+                new String[]{"número de factura", "fecha de emisión", "subtotal",
+                    "impuestos", "método de pago"})) {
+            return false;
+        }
+        if (Utilidades.decimal(this, input_subtotal, "Subtotal") == null
+                || Utilidades.decimal(this, input_impuestos, "Impuestos") == null) {
+            return false;
+        }
+        if (!Utilidades.texto(input_total).isEmpty()
+                && Utilidades.decimal(this, input_total, "Total") == null) {
+            return false;
+        }
+        if (pedidoCombo.getSelectedItem() == null) {
+            Utilidades.error(this, "Debe registrar y seleccionar un pedido.");
+            return false;
+        }
+        return true;
+    }
+
+    private double total() {
+        if (!Utilidades.texto(input_total).isEmpty()) {
+            return Utilidades.decimal(this, input_total, "Total");
+        }
+        return Utilidades.decimal(this, input_subtotal, "Subtotal")
+                + Utilidades.decimal(this, input_impuestos, "Impuestos");
+    }
+
+    private void limpiar() {
+        input_numeroFactura.setText("");
+        input_fechaEmision.setText("");
+        input_subtotal.setText("");
+        input_impuestos.setText("");
+        input_total.setText("");
+        input_metodoPago.setText("");
+    }
+
+    private void adicionar() {
+        if (!datosObligatorios()) {
+            return;
+        }
+        Factura factura = new Factura(Utilidades.texto(input_numeroFactura),
+                Utilidades.texto(input_fechaEmision),
+                Utilidades.decimal(this, input_subtotal, "Subtotal"),
+                Utilidades.decimal(this, input_impuestos, "Impuestos"), total(),
+                Utilidades.texto(input_metodoPago), (Pedido) pedidoCombo.getSelectedItem());
+        if (Almacen.buscar(Almacen.facturas, f -> f.getNumeroFactura(),
+                factura.getNumeroFactura()) != null) {
+            Utilidades.error(this, "Ya existe una factura con ese número.");
+            return;
+        }
+        Almacen.facturas.add(factura);
+        Utilidades.info(this, "Factura registrada correctamente.");
+        limpiar();
+    }
+
+    private void mostrar() {
+        Utilidades.mostrar(this, "Facturas", Almacen.facturas);
+    }
+
+    private void buscar() {
+        String criterio = Utilidades.pedirTexto(this, "Ingrese número de factura o método de pago:");
+        if (criterio == null) {
+            return;
+        }
+        Utilidades.mostrar(this, "Resultados de búsqueda", Utilidades.filtrar(Almacen.facturas,
+                f -> f.getNumeroFactura() + " " + f.getMetodoPago() + " " + f.getFechaEmision(),
+                criterio));
+    }
+
+    private void actualizar() {
+        String numero = Utilidades.pedirTexto(this, "Número de la factura a actualizar:");
+        if (numero == null) {
+            return;
+        }
+        Factura factura = Almacen.buscar(Almacen.facturas, f -> f.getNumeroFactura(), numero);
+        if (factura == null) {
+            Utilidades.error(this, "Factura no encontrada.");
+            return;
+        }
+        if (!datosObligatorios()) {
+            return;
+        }
+        factura.setNumeroFactura(Utilidades.texto(input_numeroFactura));
+        factura.setFechaEmision(Utilidades.texto(input_fechaEmision));
+        factura.setSubtotal(Utilidades.decimal(this, input_subtotal, "Subtotal"));
+        factura.setImpuestos(Utilidades.decimal(this, input_impuestos, "Impuestos"));
+        factura.setTotal(total());
+        factura.setMetodoPago(Utilidades.texto(input_metodoPago));
+        factura.setPedido((Pedido) pedidoCombo.getSelectedItem());
+        Utilidades.info(this, "Factura actualizada correctamente.");
+    }
+
+    private void eliminar() {
+        String numero = Utilidades.pedirTexto(this, "Número de la factura a eliminar:");
+        if (numero == null) {
+            return;
+        }
+        Factura factura = Almacen.buscar(Almacen.facturas, f -> f.getNumeroFactura(), numero);
+        if (factura == null) {
+            Utilidades.error(this, "Factura no encontrada.");
+            return;
+        }
+        Utilidades.confirmarEliminacion(this, () -> Almacen.facturas.remove(factura),
+                factura.getNumeroFactura());
+    }
+
+    private void ordenarAscendente() {
+        Almacen.ordenar(Almacen.facturas,
+                java.util.Comparator.comparing(Factura::getFechaEmision), true);
+        mostrar();
+    }
+
+    private void ordenarDescendente() {
+        Almacen.ordenar(Almacen.facturas,
+                java.util.Comparator.comparing(Factura::getFechaEmision), false);
+        mostrar();
+    }
+
+    private void copiar() {
+        Utilidades.copiar(this, Almacen.facturas);
+    }
+
+    private void importar() {
+        Utilidades.importar(this, "Facturas", Almacen.facturas, p -> {
+            Pedido pedido = Almacen.buscar(Almacen.pedidos, x -> x.getNumeroPedido(),
+                    p.length > 6 ? p[6] : "");
+            if (pedido == null) {
+                return null;
+            }
+            return new Factura(p[0], p[1], Double.parseDouble(p[2]), Double.parseDouble(p[3]),
+                    Double.parseDouble(p[4]), p[5], pedido);
+        });
+    }
+
+    private void exportar() {
+        Utilidades.exportar(this, "Facturas", Almacen.facturas,
+                f -> f.getNumeroFactura() + "|" + f.getFechaEmision() + "|" + f.getSubtotal()
+                        + "|" + f.getImpuestos() + "|" + f.getTotal() + "|" + f.getMetodoPago()
+                        + "|" + f.getPedido().getNumeroPedido());
+    }
 
     public static void main(String args[]) {
         try {

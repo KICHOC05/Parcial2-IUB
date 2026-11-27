@@ -1,5 +1,3 @@
-package help;
-
 /**
  *
  * @author Nazir
@@ -10,6 +8,7 @@ public class VentanaPedido extends javax.swing.JFrame {
 
     public VentanaPedido() {
         initComponents();
+        configurar();
     }
 
     @SuppressWarnings("unchecked")
@@ -200,6 +199,143 @@ public class VentanaPedido extends javax.swing.JFrame {
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
+
+    private javax.swing.JComboBox<Cliente> clienteCombo;
+
+    private void configurar() {
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+        clienteCombo = Utilidades.combo(this, Fondo, "Cliente:", Almacen.clientes,
+                c -> c.getNombre() + " " + c.getApellido());
+        Utilidades.refrescarAlActivar(this,
+                () -> Utilidades.recargarCombo(clienteCombo, Almacen.clientes));
+        Utilidades.conectar(new javax.swing.JButton[]{btn_adicionar, btn_mostrar, btn_buscar,
+            btn_actualizar, btn_eliminar, btn_ordenarAscendente, btn_ordenarDescendente,
+            btn_copiar, btn_importar, btn_exportar},
+            new Runnable[]{this::adicionar, this::mostrar, this::buscar, this::actualizar,
+                this::eliminar, this::ordenarAscendente, this::ordenarDescendente,
+                this::copiar, this::importar, this::exportar});
+        setLocationRelativeTo(null);
+    }
+
+    private boolean datosObligatorios() {
+        if (!Utilidades.validar(this,
+                new javax.swing.JTextField[]{input_numeroPedido, input_fecha,
+                    input_valorEstimado, input_estado},
+                new String[]{"número de pedido", "fecha", "valor estimado", "estado"})) {
+            return false;
+        }
+        if (Utilidades.decimal(this, input_valorEstimado, "Valor estimado") == null) {
+            return false;
+        }
+        if (clienteCombo.getSelectedItem() == null) {
+            Utilidades.error(this, "Debe registrar y seleccionar un cliente.");
+            return false;
+        }
+        return true;
+    }
+
+    private void limpiar() {
+        input_numeroPedido.setText("");
+        input_fecha.setText("");
+        input_valorEstimado.setText("");
+        input_estado.setText("");
+    }
+
+    private void adicionar() {
+        if (!datosObligatorios()) {
+            return;
+        }
+        Pedido pedido = new Pedido(Utilidades.texto(input_numeroPedido), Utilidades.texto(input_fecha),
+                Utilidades.decimal(this, input_valorEstimado, "Valor estimado"),
+                Utilidades.texto(input_estado), (Cliente) clienteCombo.getSelectedItem());
+        if (Almacen.buscar(Almacen.pedidos, p -> p.getNumeroPedido(), pedido.getNumeroPedido()) != null) {
+            Utilidades.error(this, "Ya existe un pedido con ese número.");
+            return;
+        }
+        Almacen.pedidos.add(pedido);
+        Utilidades.info(this, "Pedido registrado correctamente.");
+        limpiar();
+    }
+
+    private void mostrar() {
+        Utilidades.mostrar(this, "Pedidos", Almacen.pedidos);
+    }
+
+    private void buscar() {
+        String criterio = Utilidades.pedirTexto(this, "Ingrese número, fecha o estado:");
+        if (criterio == null) {
+            return;
+        }
+        Utilidades.mostrar(this, "Resultados de búsqueda", Utilidades.filtrar(Almacen.pedidos,
+                p -> p.getNumeroPedido() + " " + p.getFecha() + " " + p.getEstado()
+                        + " " + p.getCliente().getNombre(), criterio));
+    }
+
+    private void actualizar() {
+        String numero = Utilidades.pedirTexto(this, "Número del pedido a actualizar:");
+        if (numero == null) {
+            return;
+        }
+        Pedido pedido = Almacen.buscar(Almacen.pedidos, p -> p.getNumeroPedido(), numero);
+        if (pedido == null) {
+            Utilidades.error(this, "Pedido no encontrado.");
+            return;
+        }
+        if (!datosObligatorios()) {
+            return;
+        }
+        pedido.setNumeroPedido(Utilidades.texto(input_numeroPedido));
+        pedido.setFecha(Utilidades.texto(input_fecha));
+        pedido.setValorEstimado(Utilidades.decimal(this, input_valorEstimado, "Valor estimado"));
+        pedido.setEstado(Utilidades.texto(input_estado));
+        pedido.setCliente((Cliente) clienteCombo.getSelectedItem());
+        Utilidades.info(this, "Pedido actualizado correctamente.");
+    }
+
+    private void eliminar() {
+        String numero = Utilidades.pedirTexto(this, "Número del pedido a eliminar:");
+        if (numero == null) {
+            return;
+        }
+        Pedido pedido = Almacen.buscar(Almacen.pedidos, p -> p.getNumeroPedido(), numero);
+        if (pedido == null) {
+            Utilidades.error(this, "Pedido no encontrado.");
+            return;
+        }
+        Utilidades.confirmarEliminacion(this, () -> Almacen.pedidos.remove(pedido),
+                pedido.getNumeroPedido());
+    }
+
+    private void ordenarAscendente() {
+        Almacen.ordenar(Almacen.pedidos, java.util.Comparator.comparing(Pedido::getFecha), true);
+        mostrar();
+    }
+
+    private void ordenarDescendente() {
+        Almacen.ordenar(Almacen.pedidos, java.util.Comparator.comparing(Pedido::getFecha), false);
+        mostrar();
+    }
+
+    private void copiar() {
+        Utilidades.copiar(this, Almacen.pedidos);
+    }
+
+    private void importar() {
+        Utilidades.importar(this, "Pedidos", Almacen.pedidos, p -> {
+            Cliente cliente = Almacen.buscar(Almacen.clientes, c -> c.getNumeroDocumento(),
+                    p.length > 4 ? p[4] : "");
+            if (cliente == null) {
+                return null;
+            }
+            return new Pedido(p[0], p[1], Double.parseDouble(p[2]), p[3], cliente);
+        });
+    }
+
+    private void exportar() {
+        Utilidades.exportar(this, "Pedidos", Almacen.pedidos,
+                p -> p.getNumeroPedido() + "|" + p.getFecha() + "|" + p.getValorEstimado() + "|"
+                        + p.getEstado() + "|" + p.getCliente().getNumeroDocumento());
+    }
 
     public static void main(String args[]) {
         try {

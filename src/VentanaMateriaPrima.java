@@ -1,5 +1,3 @@
-package help;
-
 /**
  *
  * @author Nazir
@@ -10,6 +8,7 @@ public class VentanaMateriaPrima extends javax.swing.JFrame {
 
     public VentanaMateriaPrima() {
         initComponents();
+        configurar();
     }
 
     @SuppressWarnings("unchecked")
@@ -200,6 +199,156 @@ public class VentanaMateriaPrima extends javax.swing.JFrame {
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
+
+    private javax.swing.JComboBox<Proveedor> proveedorCombo;
+    private javax.swing.JComboBox<Bodega> bodegaCombo;
+
+    private void configurar() {
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+        proveedorCombo = Utilidades.combo(this, Fondo, "Proveedor:", Almacen.proveedores,
+                p -> p.getRazonSocial());
+        bodegaCombo = Utilidades.combo(this, Fondo, "Bodega:", Almacen.bodegas, b -> b.getNombre());
+        Utilidades.refrescarAlActivar(this, () -> {
+            Utilidades.recargarCombo(proveedorCombo, Almacen.proveedores);
+            Utilidades.recargarCombo(bodegaCombo, Almacen.bodegas);
+        });
+        Utilidades.conectar(new javax.swing.JButton[]{btn_adicionar, btn_mostrar, btn_buscar,
+            btn_actualizar, btn_eliminar, btn_ordenarAscendente, btn_ordenarDescendente,
+            btn_copiar, btn_importar, btn_exportar},
+            new Runnable[]{this::adicionar, this::mostrar, this::buscar, this::actualizar,
+                this::eliminar, this::ordenarAscendente, this::ordenarDescendente,
+                this::copiar, this::importar, this::exportar});
+        setLocationRelativeTo(null);
+    }
+
+    private boolean datosObligatorios() {
+        if (!Utilidades.validar(this,
+                new javax.swing.JTextField[]{input_codigo, input_nombre, input_unidadMedida, input_stock},
+                new String[]{"código", "nombre", "unidad de medida", "stock"})) {
+            return false;
+        }
+        if (Utilidades.decimal(this, input_stock, "Stock") == null) {
+            return false;
+        }
+        if (proveedorCombo.getSelectedItem() == null || bodegaCombo.getSelectedItem() == null) {
+            Utilidades.error(this, "Debe registrar y seleccionar proveedor y bodega.");
+            return false;
+        }
+        return true;
+    }
+
+    private MateriaPrima leerMateriaPrima() {
+        return new MateriaPrima(Utilidades.texto(input_codigo), Utilidades.texto(input_nombre),
+                Utilidades.texto(input_unidadMedida), Utilidades.decimal(this, input_stock, "Stock"),
+                (Proveedor) proveedorCombo.getSelectedItem(), (Bodega) bodegaCombo.getSelectedItem());
+    }
+
+    private void limpiar() {
+        input_codigo.setText("");
+        input_nombre.setText("");
+        input_unidadMedida.setText("");
+        input_stock.setText("");
+    }
+
+    private void adicionar() {
+        if (!datosObligatorios()) {
+            return;
+        }
+        MateriaPrima materia = leerMateriaPrima();
+        if (Almacen.buscar(Almacen.materiasPrimas, m -> m.getCodigo(), materia.getCodigo()) != null) {
+            Utilidades.error(this, "Ya existe una materia prima con ese código.");
+            return;
+        }
+        Almacen.materiasPrimas.add(materia);
+        Utilidades.info(this, "Materia prima registrada correctamente.");
+        limpiar();
+    }
+
+    private void mostrar() {
+        Utilidades.mostrar(this, "Materias primas", Almacen.materiasPrimas);
+    }
+
+    private void buscar() {
+        String criterio = Utilidades.pedirTexto(this, "Ingrese código o nombre de la materia prima:");
+        if (criterio == null) {
+            return;
+        }
+        Utilidades.mostrar(this, "Resultados de búsqueda", Utilidades.filtrar(Almacen.materiasPrimas,
+                m -> m.getCodigo() + " " + m.getNombre() + " " + m.getUnidadMedida(), criterio));
+    }
+
+    private void actualizar() {
+        String codigo = Utilidades.pedirTexto(this, "Código de la materia prima a actualizar:");
+        if (codigo == null) {
+            return;
+        }
+        MateriaPrima materia = Almacen.buscar(Almacen.materiasPrimas, m -> m.getCodigo(), codigo);
+        if (materia == null) {
+            Utilidades.error(this, "Materia prima no encontrada.");
+            return;
+        }
+        if (!datosObligatorios()) {
+            return;
+        }
+        MateriaPrima dato = leerMateriaPrima();
+        materia.setCodigo(dato.getCodigo());
+        materia.setNombre(dato.getNombre());
+        materia.setUnidadMedida(dato.getUnidadMedida());
+        materia.setStock(dato.getStock());
+        materia.setProveedor(dato.getProveedor());
+        materia.setBodega(dato.getBodega());
+        Utilidades.info(this, "Materia prima actualizada correctamente.");
+    }
+
+    private void eliminar() {
+        String codigo = Utilidades.pedirTexto(this, "Código de la materia prima a eliminar:");
+        if (codigo == null) {
+            return;
+        }
+        MateriaPrima materia = Almacen.buscar(Almacen.materiasPrimas, m -> m.getCodigo(), codigo);
+        if (materia == null) {
+            Utilidades.error(this, "Materia prima no encontrada.");
+            return;
+        }
+        Utilidades.confirmarEliminacion(this, () -> Almacen.materiasPrimas.remove(materia),
+                materia.getNombre());
+    }
+
+    private void ordenarAscendente() {
+        Almacen.ordenar(Almacen.materiasPrimas,
+                java.util.Comparator.comparing(MateriaPrima::getNombre), true);
+        mostrar();
+    }
+
+    private void ordenarDescendente() {
+        Almacen.ordenar(Almacen.materiasPrimas,
+                java.util.Comparator.comparing(MateriaPrima::getNombre), false);
+        mostrar();
+    }
+
+    private void copiar() {
+        Utilidades.copiar(this, Almacen.materiasPrimas);
+    }
+
+    private void importar() {
+        Utilidades.importar(this, "Materias primas", Almacen.materiasPrimas, p -> {
+            Proveedor proveedor = Almacen.buscar(Almacen.proveedores, v -> v.getNit(),
+                    p.length > 4 ? p[4] : "");
+            Bodega bodega = Almacen.buscar(Almacen.bodegas, b -> b.getCodigo(),
+                    p.length > 5 ? p[5] : "");
+            if (proveedor == null || bodega == null) {
+                return null;
+            }
+            return new MateriaPrima(p[0], p[1], p[2], Double.parseDouble(p[3]), proveedor, bodega);
+        });
+    }
+
+    private void exportar() {
+        Utilidades.exportar(this, "Materias primas", Almacen.materiasPrimas,
+                m -> m.getCodigo() + "|" + m.getNombre() + "|" + m.getUnidadMedida() + "|"
+                        + m.getStock() + "|" + m.getProveedor().getNit() + "|"
+                        + m.getBodega().getCodigo());
+    }
 
     public static void main(String args[]) {
         try {

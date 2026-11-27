@@ -1,5 +1,3 @@
-package help;
-
 /**
  *
  * @author Nazir
@@ -10,6 +8,7 @@ public class VentanaDevolucion extends javax.swing.JFrame {
 
     public VentanaDevolucion() {
         initComponents();
+        configurar();
     }
 
     @SuppressWarnings("unchecked")
@@ -200,6 +199,153 @@ public class VentanaDevolucion extends javax.swing.JFrame {
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
+
+    private javax.swing.JComboBox<Pedido> pedidoCombo;
+    private javax.swing.JComboBox<Factura> facturaCombo;
+
+    private void configurar() {
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+        pedidoCombo = Utilidades.combo(this, Fondo, "Pedido:", Almacen.pedidos,
+                p -> p.getNumeroPedido() + " - " + p.getCliente().getNombre());
+        facturaCombo = Utilidades.combo(this, Fondo, "Factura:", Almacen.facturas,
+                f -> f.getNumeroFactura() + " - " + f.getMetodoPago());
+        Utilidades.refrescarAlActivar(this, () -> {
+            Utilidades.recargarCombo(pedidoCombo, Almacen.pedidos);
+            Utilidades.recargarCombo(facturaCombo, Almacen.facturas);
+        });
+        Utilidades.conectar(new javax.swing.JButton[]{btn_adicionar, btn_mostrar, btn_buscar,
+            btn_actualizar, btn_eliminar, btn_ordenarAscendente, btn_ordenarDescendente,
+            btn_copiar, btn_importar, btn_exportar},
+            new Runnable[]{this::adicionar, this::mostrar, this::buscar, this::actualizar,
+                this::eliminar, this::ordenarAscendente, this::ordenarDescendente,
+                this::copiar, this::importar, this::exportar});
+        setLocationRelativeTo(null);
+    }
+
+    private boolean datosObligatorios() {
+        if (!Utilidades.validar(this,
+                new javax.swing.JTextField[]{input_fecha, input_motivo,
+                    input_cantidadDevuelta, input_estado},
+                new String[]{"fecha", "motivo", "cantidad devuelta", "estado"})) {
+            return false;
+        }
+        if (Utilidades.entero(this, input_cantidadDevuelta, "Cantidad devuelta") == null) {
+            return false;
+        }
+        if (pedidoCombo.getSelectedItem() == null) {
+            Utilidades.error(this, "Debe registrar y seleccionar un pedido.");
+            return false;
+        }
+        return true;
+    }
+
+    private void limpiar() {
+        input_fecha.setText("");
+        input_motivo.setText("");
+        input_cantidadDevuelta.setText("");
+        input_estado.setText("");
+    }
+
+    private void adicionar() {
+        if (!datosObligatorios()) {
+            return;
+        }
+        Devolucion devolucion = new Devolucion(Almacen.siguienteIdDevolucion(),
+                Utilidades.texto(input_fecha), Utilidades.texto(input_motivo),
+                Utilidades.entero(this, input_cantidadDevuelta, "Cantidad devuelta"),
+                Utilidades.texto(input_estado), (Pedido) pedidoCombo.getSelectedItem(),
+                (Factura) facturaCombo.getSelectedItem());
+        Almacen.devoluciones.add(devolucion);
+        Utilidades.info(this, "Devolución registrada con id " + devolucion.getIdDevolucion() + ".");
+        limpiar();
+    }
+
+    private void mostrar() {
+        Utilidades.mostrar(this, "Devoluciones", Almacen.devoluciones);
+    }
+
+    private void buscar() {
+        String criterio = Utilidades.pedirTexto(this, "Ingrese id, motivo o estado:");
+        if (criterio == null) {
+            return;
+        }
+        Utilidades.mostrar(this, "Resultados de búsqueda", Utilidades.filtrar(Almacen.devoluciones,
+                d -> d.getIdDevolucion() + " " + d.getMotivo() + " " + d.getEstado(), criterio));
+    }
+
+    private void actualizar() {
+        String id = Utilidades.pedirTexto(this, "Id de la devolución a actualizar:");
+        if (id == null) {
+            return;
+        }
+        Devolucion devolucion = Almacen.buscar(Almacen.devoluciones, d -> d.getIdDevolucion(), id);
+        if (devolucion == null) {
+            Utilidades.error(this, "Devolución no encontrada.");
+            return;
+        }
+        if (!datosObligatorios()) {
+            return;
+        }
+        devolucion.setFecha(Utilidades.texto(input_fecha));
+        devolucion.setMotivo(Utilidades.texto(input_motivo));
+        devolucion.setCantidadDevuelta(Utilidades.entero(this, input_cantidadDevuelta,
+                "Cantidad devuelta"));
+        devolucion.setEstado(Utilidades.texto(input_estado));
+        devolucion.setPedido((Pedido) pedidoCombo.getSelectedItem());
+        devolucion.setFactura((Factura) facturaCombo.getSelectedItem());
+        Utilidades.info(this, "Devolución actualizada correctamente.");
+    }
+
+    private void eliminar() {
+        String id = Utilidades.pedirTexto(this, "Id de la devolución a eliminar:");
+        if (id == null) {
+            return;
+        }
+        Devolucion devolucion = Almacen.buscar(Almacen.devoluciones, d -> d.getIdDevolucion(), id);
+        if (devolucion == null) {
+            Utilidades.error(this, "Devolución no encontrada.");
+            return;
+        }
+        Utilidades.confirmarEliminacion(this, () -> Almacen.devoluciones.remove(devolucion),
+                devolucion.getIdDevolucion());
+    }
+
+    private void ordenarAscendente() {
+        Almacen.ordenar(Almacen.devoluciones,
+                java.util.Comparator.comparing(Devolucion::getFecha), true);
+        mostrar();
+    }
+
+    private void ordenarDescendente() {
+        Almacen.ordenar(Almacen.devoluciones,
+                java.util.Comparator.comparing(Devolucion::getFecha), false);
+        mostrar();
+    }
+
+    private void copiar() {
+        Utilidades.copiar(this, Almacen.devoluciones);
+    }
+
+    private void importar() {
+        Utilidades.importar(this, "Devoluciones", Almacen.devoluciones, p -> {
+            Pedido pedido = Almacen.buscar(Almacen.pedidos, x -> x.getNumeroPedido(),
+                    p.length > 5 ? p[5] : "");
+            if (pedido == null) {
+                return null;
+            }
+            Factura factura = Almacen.buscar(Almacen.facturas, f -> f.getNumeroFactura(),
+                    p.length > 6 ? p[6] : "");
+            return new Devolucion(p[0], p[1], p[2], Integer.parseInt(p[3]), p[4], pedido, factura);
+        });
+    }
+
+    private void exportar() {
+        Utilidades.exportar(this, "Devoluciones", Almacen.devoluciones,
+                d -> d.getIdDevolucion() + "|" + d.getFecha() + "|" + d.getMotivo() + "|"
+                        + d.getCantidadDevuelta() + "|" + d.getEstado() + "|"
+                        + d.getPedido().getNumeroPedido() + "|"
+                        + (d.getFactura() == null ? "" : d.getFactura().getNumeroFactura()));
+    }
 
     public static void main(String args[]) {
         try {

@@ -1,5 +1,3 @@
-package help;
-
 /**
  *
  * @author Nazir
@@ -10,6 +8,7 @@ public class VentanaOrdenProduccion extends javax.swing.JFrame {
 
     public VentanaOrdenProduccion() {
         initComponents();
+        configurar();
     }
 
     @SuppressWarnings("unchecked")
@@ -212,6 +211,165 @@ public class VentanaOrdenProduccion extends javax.swing.JFrame {
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
+
+    private javax.swing.JComboBox<Zapato> zapatoCombo;
+    private javax.swing.JComboBox<Trabajador> trabajadorCombo;
+
+    private void configurar() {
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+        zapatoCombo = Utilidades.combo(this, Fondo, "Zapato:", Almacen.zapatos,
+                z -> z.getReferencia() + " - " + z.getNombreModelo());
+        trabajadorCombo = Utilidades.combo(this, Fondo, "Trabajador:", Almacen.trabajadores,
+                t -> t.getNombre() + " " + t.getApellido());
+        Utilidades.refrescarAlActivar(this, () -> {
+            Utilidades.recargarCombo(zapatoCombo, Almacen.zapatos);
+            Utilidades.recargarCombo(trabajadorCombo, Almacen.trabajadores);
+        });
+        Utilidades.conectar(new javax.swing.JButton[]{btn_adicionar, btn_mostrar, btn_buscar,
+            btn_actualizar, btn_eliminar, btn_ordenarAscendente, btn_ordenarDescendente,
+            btn_copiar, btn_importar, btn_exportar},
+            new Runnable[]{this::adicionar, this::mostrar, this::buscar, this::actualizar,
+                this::eliminar, this::ordenarAscendente, this::ordenarDescendente,
+                this::copiar, this::importar, this::exportar});
+        setLocationRelativeTo(null);
+    }
+
+    private boolean datosObligatorios() {
+        if (!Utilidades.validar(this,
+                new javax.swing.JTextField[]{input_numeroOrden, input_fechaInicio,
+                    input_fechaEstimadaEntrega, input_cantidadFabricar, input_estado},
+                new String[]{"número de orden", "fecha de inicio", "fecha estimada de entrega",
+                    "cantidad a fabricar", "estado"})) {
+            return false;
+        }
+        if (Utilidades.entero(this, input_cantidadFabricar, "Cantidad a fabricar") == null) {
+            return false;
+        }
+        if (zapatoCombo.getSelectedItem() == null || trabajadorCombo.getSelectedItem() == null) {
+            Utilidades.error(this, "Debe registrar y seleccionar zapato y trabajador.");
+            return false;
+        }
+        return true;
+    }
+
+    private void limpiar() {
+        input_numeroOrden.setText("");
+        input_fechaInicio.setText("");
+        input_fechaEstimadaEntrega.setText("");
+        input_cantidadFabricar.setText("");
+        input_estado.setText("");
+    }
+
+    private void adicionar() {
+        if (!datosObligatorios()) {
+            return;
+        }
+        OrdenProduccion orden = new OrdenProduccion(Utilidades.texto(input_numeroOrden),
+                Utilidades.texto(input_fechaInicio), Utilidades.texto(input_fechaEstimadaEntrega),
+                Utilidades.entero(this, input_cantidadFabricar, "Cantidad a fabricar"),
+                Utilidades.texto(input_estado), (Zapato) zapatoCombo.getSelectedItem(),
+                (Trabajador) trabajadorCombo.getSelectedItem());
+        if (Almacen.buscar(Almacen.ordenesProduccion, o -> o.getNumeroOrden(),
+                orden.getNumeroOrden()) != null) {
+            Utilidades.error(this, "Ya existe una orden con ese número.");
+            return;
+        }
+        Almacen.ordenesProduccion.add(orden);
+        Utilidades.info(this, "Orden de producción registrada correctamente.");
+        limpiar();
+    }
+
+    private void mostrar() {
+        Utilidades.mostrar(this, "Órdenes de producción", Almacen.ordenesProduccion);
+    }
+
+    private void buscar() {
+        String criterio = Utilidades.pedirTexto(this, "Ingrese número de orden, zapato o estado:");
+        if (criterio == null) {
+            return;
+        }
+        Utilidades.mostrar(this, "Resultados de búsqueda", Utilidades.filtrar(Almacen.ordenesProduccion,
+                o -> o.getNumeroOrden() + " " + o.getZapato().getNombreModelo() + " "
+                        + o.getEstado(), criterio));
+    }
+
+    private void actualizar() {
+        String numero = Utilidades.pedirTexto(this, "Número de la orden a actualizar:");
+        if (numero == null) {
+            return;
+        }
+        OrdenProduccion orden = Almacen.buscar(Almacen.ordenesProduccion,
+                o -> o.getNumeroOrden(), numero);
+        if (orden == null) {
+            Utilidades.error(this, "Orden no encontrada.");
+            return;
+        }
+        if (!datosObligatorios()) {
+            return;
+        }
+        orden.setNumeroOrden(Utilidades.texto(input_numeroOrden));
+        orden.setFechaInicio(Utilidades.texto(input_fechaInicio));
+        orden.setFechaEstimadaEntrega(Utilidades.texto(input_fechaEstimadaEntrega));
+        orden.setCantidadFabricar(Utilidades.entero(this, input_cantidadFabricar,
+                "Cantidad a fabricar"));
+        orden.setEstado(Utilidades.texto(input_estado));
+        orden.setZapato((Zapato) zapatoCombo.getSelectedItem());
+        orden.setTrabajador((Trabajador) trabajadorCombo.getSelectedItem());
+        Utilidades.info(this, "Orden actualizada correctamente.");
+    }
+
+    private void eliminar() {
+        String numero = Utilidades.pedirTexto(this, "Número de la orden a eliminar:");
+        if (numero == null) {
+            return;
+        }
+        OrdenProduccion orden = Almacen.buscar(Almacen.ordenesProduccion,
+                o -> o.getNumeroOrden(), numero);
+        if (orden == null) {
+            Utilidades.error(this, "Orden no encontrada.");
+            return;
+        }
+        Utilidades.confirmarEliminacion(this, () -> Almacen.ordenesProduccion.remove(orden),
+                orden.getNumeroOrden());
+    }
+
+    private void ordenarAscendente() {
+        Almacen.ordenar(Almacen.ordenesProduccion,
+                java.util.Comparator.comparing(OrdenProduccion::getFechaInicio), true);
+        mostrar();
+    }
+
+    private void ordenarDescendente() {
+        Almacen.ordenar(Almacen.ordenesProduccion,
+                java.util.Comparator.comparing(OrdenProduccion::getFechaInicio), false);
+        mostrar();
+    }
+
+    private void copiar() {
+        Utilidades.copiar(this, Almacen.ordenesProduccion);
+    }
+
+    private void importar() {
+        Utilidades.importar(this, "Órdenes de producción", Almacen.ordenesProduccion, p -> {
+            Zapato zapato = Almacen.buscar(Almacen.zapatos, z -> z.getReferencia(),
+                    p.length > 5 ? p[5] : "");
+            Trabajador trabajador = Almacen.buscar(Almacen.trabajadores,
+                    t -> t.getNumeroDocumento(), p.length > 6 ? p[6] : "");
+            if (zapato == null || trabajador == null) {
+                return null;
+            }
+            return new OrdenProduccion(p[0], p[1], p[2], Integer.parseInt(p[3]), p[4],
+                    zapato, trabajador);
+        });
+    }
+
+    private void exportar() {
+        Utilidades.exportar(this, "Órdenes de producción", Almacen.ordenesProduccion,
+                o -> o.getNumeroOrden() + "|" + o.getFechaInicio() + "|"
+                        + o.getFechaEstimadaEntrega() + "|" + o.getCantidadFabricar() + "|"
+                        + o.getEstado() + "|" + o.getZapato().getReferencia() + "|"
+                        + o.getTrabajador().getNumeroDocumento());
+    }
 
     public static void main(String args[]) {
         try {

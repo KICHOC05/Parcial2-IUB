@@ -1,5 +1,3 @@
-package help;
-
 /**
  *
  * @author Nazir
@@ -10,6 +8,7 @@ public class VentanaCargo extends javax.swing.JFrame {
 
     public VentanaCargo() {
         initComponents();
+        configurar();
     }
 
     @SuppressWarnings("unchecked")
@@ -176,6 +175,138 @@ public class VentanaCargo extends javax.swing.JFrame {
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
+
+    private void configurar() {
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+        setLocationRelativeTo(null);
+        Utilidades.conectar(new javax.swing.JButton[]{btn_adicionar, btn_mostrar, btn_buscar,
+            btn_actualizar, btn_eliminar, btn_ordenarAscendente, btn_ordenarDescendente,
+            btn_copiar, btn_importar, btn_exportar},
+            new Runnable[]{this::adicionar, this::mostrar, this::buscar, this::actualizar,
+                this::eliminar, this::ordenarAscendente, this::ordenarDescendente,
+                this::copiar, this::importar, this::exportar});
+    }
+
+    private boolean datosObligatorios() {
+        return Utilidades.validar(this,
+                new javax.swing.JTextField[]{input_nombre, input_descripcion},
+                new String[]{"nombre", "descripción"});
+    }
+
+    private void limpiar() {
+        input_nombre.setText("");
+        input_descripcion.setText("");
+    }
+
+    private void adicionar() {
+        if (!datosObligatorios()) {
+            return;
+        }
+        Cargo cargo = new Cargo(Almacen.siguienteIdCargo(), Utilidades.texto(input_nombre),
+                Utilidades.texto(input_descripcion));
+        Almacen.cargos.add(cargo);
+        Utilidades.info(this, "Cargo registrado con id " + cargo.getIdCargo() + ".");
+        limpiar();
+    }
+
+    private void mostrar() {
+        Utilidades.mostrar(this, "Cargos", Almacen.cargos);
+    }
+
+    private void buscar() {
+        String criterio = Utilidades.pedirTexto(this, "Ingrese id o nombre del cargo:");
+        if (criterio == null) {
+            return;
+        }
+        Utilidades.mostrar(this, "Resultados de búsqueda", Utilidades.filtrar(Almacen.cargos,
+                c -> c.getIdCargo() + " " + c.getNombre() + " " + c.getDescripcion(), criterio));
+    }
+
+    private void actualizar() {
+        String id = Utilidades.pedirTexto(this, "Id del cargo a actualizar:");
+        if (id == null) {
+            return;
+        }
+        Cargo cargo = null;
+        try {
+            int numero = Integer.parseInt(id.trim());
+            for (Cargo item : Almacen.cargos) {
+                if (item.getIdCargo() == numero) {
+                    cargo = item;
+                    break;
+                }
+            }
+        } catch (NumberFormatException ex) {
+            Utilidades.error(this, "El id debe ser un número entero.");
+            return;
+        }
+        if (cargo == null) {
+            Utilidades.error(this, "Cargo no encontrado.");
+            return;
+        }
+        if (!datosObligatorios()) {
+            return;
+        }
+        cargo.setNombre(Utilidades.texto(input_nombre));
+        cargo.setDescripcion(Utilidades.texto(input_descripcion));
+        Utilidades.info(this, "Cargo actualizado correctamente.");
+    }
+
+    private void eliminar() {
+        String id = Utilidades.pedirTexto(this, "Id del cargo a eliminar:");
+        if (id == null) {
+            return;
+        }
+        Cargo cargo = null;
+        try {
+            int numero = Integer.parseInt(id.trim());
+            for (Cargo item : Almacen.cargos) {
+                if (item.getIdCargo() == numero) {
+                    cargo = item;
+                    break;
+                }
+            }
+        } catch (NumberFormatException ex) {
+            Utilidades.error(this, "El id debe ser un número entero.");
+            return;
+        }
+        if (cargo == null) {
+            Utilidades.error(this, "Cargo no encontrado.");
+            return;
+        }
+        final Cargo seleccionado = cargo;
+        Utilidades.confirmarEliminacion(this, () -> Almacen.cargos.remove(seleccionado),
+                seleccionado.getNombre());
+    }
+
+    private void ordenarAscendente() {
+        Almacen.ordenar(Almacen.cargos, java.util.Comparator.comparingInt(Cargo::getIdCargo), true);
+        mostrar();
+    }
+
+    private void ordenarDescendente() {
+        Almacen.ordenar(Almacen.cargos, java.util.Comparator.comparingInt(Cargo::getIdCargo), false);
+        mostrar();
+    }
+
+    private void copiar() {
+        Utilidades.copiar(this, Almacen.cargos);
+    }
+
+    private void importar() {
+        Utilidades.importar(this, "Cargos", Almacen.cargos, p -> {
+            try {
+                return new Cargo(Integer.parseInt(p[0]), p[1], p.length > 2 ? p[2] : "");
+            } catch (NumberFormatException ex) {
+                return null;
+            }
+        });
+    }
+
+    private void exportar() {
+        Utilidades.exportar(this, "Cargos", Almacen.cargos,
+                c -> c.getIdCargo() + "|" + c.getNombre() + "|" + c.getDescripcion());
+    }
 
     public static void main(String args[]) {
         try {

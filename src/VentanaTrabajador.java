@@ -1,5 +1,3 @@
-package help;
-
 /**
  *
  * @author Nazir
@@ -10,6 +8,7 @@ public class VentanaTrabajador extends javax.swing.JFrame {
 
     public VentanaTrabajador() {
         initComponents();
+        configurar();
     }
 
     @SuppressWarnings("unchecked")
@@ -272,6 +271,166 @@ public class VentanaTrabajador extends javax.swing.JFrame {
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
+
+    private javax.swing.JComboBox<Cargo> cargoCombo;
+
+    private void configurar() {
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+        cargoCombo = Utilidades.combo(this, Fondo, "Cargo:", Almacen.cargos, c -> c.getNombre());
+        Utilidades.refrescarAlActivar(this,
+                () -> Utilidades.recargarCombo(cargoCombo, Almacen.cargos));
+        Utilidades.conectar(new javax.swing.JButton[]{btn_adicionar, btn_mostrar, btn_buscar,
+            btn_actualizar, btn_eliminar, btn_ordenarAscendente, btn_ordenarDescendente,
+            btn_copiar, btn_importar, btn_exportar},
+            new Runnable[]{this::adicionar, this::mostrar, this::buscar, this::actualizar,
+                this::eliminar, this::ordenarAscendente, this::ordenarDescendente,
+                this::copiar, this::importar, this::exportar});
+        setLocationRelativeTo(null);
+    }
+
+    private boolean datosObligatorios() {
+        if (!Utilidades.validar(this,
+                new javax.swing.JTextField[]{input_nombre, input_apellido, input_tipoDocumento,
+                    input_numeroDocumento, input_direccion, input_telefono, input_correo,
+                    input_sexo, input_nivelFormacion, input_turno},
+                new String[]{"nombre", "apellido", "tipo de documento", "número de documento",
+                    "dirección", "teléfono", "correo", "sexo", "nivel de formación", "turno"})) {
+            return false;
+        }
+        if (cargoCombo.getSelectedItem() == null) {
+            Utilidades.error(this, "Debe registrar y seleccionar un cargo.");
+            return false;
+        }
+        return true;
+    }
+
+    private Trabajador leerTrabajador() {
+        return new Trabajador(Utilidades.texto(input_nombre), Utilidades.texto(input_apellido),
+                Utilidades.texto(input_tipoDocumento), Utilidades.texto(input_numeroDocumento),
+                Utilidades.texto(input_direccion), Utilidades.texto(input_telefono),
+                Utilidades.texto(input_correo), Utilidades.texto(input_sexo),
+                Utilidades.texto(input_nivelFormacion), (Cargo) cargoCombo.getSelectedItem(),
+                Utilidades.texto(input_turno));
+    }
+
+    private void limpiar() {
+        javax.swing.JTextField[] campos = {input_nombre, input_apellido, input_tipoDocumento,
+            input_numeroDocumento, input_direccion, input_telefono, input_correo, input_sexo,
+            input_nivelFormacion, input_turno};
+        for (javax.swing.JTextField campo : campos) {
+            campo.setText("");
+        }
+    }
+
+    private void adicionar() {
+        if (!datosObligatorios()) {
+            return;
+        }
+        Trabajador trabajador = leerTrabajador();
+        if (Almacen.buscar(Almacen.trabajadores, t -> t.getNumeroDocumento(),
+                trabajador.getNumeroDocumento()) != null) {
+            Utilidades.error(this, "Ya existe un trabajador con ese número de documento.");
+            return;
+        }
+        Almacen.trabajadores.add(trabajador);
+        Utilidades.info(this, "Trabajador registrado correctamente.");
+        limpiar();
+    }
+
+    private void mostrar() {
+        Utilidades.mostrar(this, "Trabajadores", Almacen.trabajadores);
+    }
+
+    private void buscar() {
+        String criterio = Utilidades.pedirTexto(this, "Ingrese nombre, apellido o documento:");
+        if (criterio == null) {
+            return;
+        }
+        Utilidades.mostrar(this, "Resultados de búsqueda", Utilidades.filtrar(Almacen.trabajadores,
+                t -> t.getNombre() + " " + t.getApellido() + " " + t.getNumeroDocumento()
+                        + " " + t.getCargo().getNombre(), criterio));
+    }
+
+    private void actualizar() {
+        String documento = Utilidades.pedirTexto(this, "Documento del trabajador a actualizar:");
+        if (documento == null) {
+            return;
+        }
+        Trabajador trabajador = Almacen.buscar(Almacen.trabajadores, t -> t.getNumeroDocumento(), documento);
+        if (trabajador == null) {
+            Utilidades.error(this, "Trabajador no encontrado.");
+            return;
+        }
+        if (!datosObligatorios()) {
+            return;
+        }
+        Trabajador dato = leerTrabajador();
+        trabajador.setNombre(dato.getNombre());
+        trabajador.setApellido(dato.getApellido());
+        trabajador.setTipoDocumento(dato.getTipoDocumento());
+        trabajador.setNumeroDocumento(dato.getNumeroDocumento());
+        trabajador.setDireccion(dato.getDireccion());
+        trabajador.setTelefono(dato.getTelefono());
+        trabajador.setCorreo(dato.getCorreo());
+        trabajador.setSexo(dato.getSexo());
+        trabajador.setNivelFormacion(dato.getNivelFormacion());
+        trabajador.setCargo(dato.getCargo());
+        trabajador.setTurno(dato.getTurno());
+        Utilidades.info(this, "Trabajador actualizado correctamente.");
+    }
+
+    private void eliminar() {
+        String documento = Utilidades.pedirTexto(this, "Documento del trabajador a eliminar:");
+        if (documento == null) {
+            return;
+        }
+        Trabajador trabajador = Almacen.buscar(Almacen.trabajadores, t -> t.getNumeroDocumento(), documento);
+        if (trabajador == null) {
+            Utilidades.error(this, "Trabajador no encontrado.");
+            return;
+        }
+        Utilidades.confirmarEliminacion(this, () -> Almacen.trabajadores.remove(trabajador),
+                trabajador.getNombre());
+    }
+
+    private void ordenarAscendente() {
+        Almacen.ordenar(Almacen.trabajadores,
+                java.util.Comparator.comparing(Trabajador::getApellido), true);
+        mostrar();
+    }
+
+    private void ordenarDescendente() {
+        Almacen.ordenar(Almacen.trabajadores,
+                java.util.Comparator.comparing(Trabajador::getApellido), false);
+        mostrar();
+    }
+
+    private void copiar() {
+        Utilidades.copiar(this, Almacen.trabajadores);
+    }
+
+    private void importar() {
+        Utilidades.importar(this, "Trabajadores", Almacen.trabajadores, p -> {
+            Cargo cargo = Almacen.buscar(Almacen.cargos, c -> String.valueOf(c.getIdCargo()),
+                    p.length > 9 ? p[9] : "");
+            if (cargo == null) {
+                cargo = Almacen.cargos.isEmpty() ? null : Almacen.cargos.get(0);
+            }
+            if (cargo == null) {
+                return null;
+            }
+            return new Trabajador(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8],
+                    cargo, p.length > 10 ? p[10] : "");
+        });
+    }
+
+    private void exportar() {
+        Utilidades.exportar(this, "Trabajadores", Almacen.trabajadores,
+                t -> t.getNombre() + "|" + t.getApellido() + "|" + t.getTipoDocumento() + "|"
+                        + t.getNumeroDocumento() + "|" + t.getDireccion() + "|" + t.getTelefono()
+                        + "|" + t.getCorreo() + "|" + t.getSexo() + "|" + t.getNivelFormacion()
+                        + "|" + t.getCargo().getIdCargo() + "|" + t.getTurno());
+    }
 
     public static void main(String args[]) {
         try {

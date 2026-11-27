@@ -1,5 +1,3 @@
-package help;
-
 /**
  *
  * @author Nazir
@@ -10,6 +8,7 @@ public class VentanaProveedor extends javax.swing.JFrame {
 
     public VentanaProveedor() {
         initComponents();
+        configurar();
     }
 
     @SuppressWarnings("unchecked")
@@ -212,6 +211,122 @@ public class VentanaProveedor extends javax.swing.JFrame {
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
+
+    private void configurar() {
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+        setLocationRelativeTo(null);
+        Utilidades.conectar(new javax.swing.JButton[]{btn_adicionar, btn_mostrar, btn_buscar,
+            btn_actualizar, btn_eliminar, btn_ordenarAscendente, btn_ordenarDescendente,
+            btn_copiar, btn_importar, btn_exportar},
+            new Runnable[]{this::adicionar, this::mostrar, this::buscar, this::actualizar,
+                this::eliminar, this::ordenarAscendente, this::ordenarDescendente,
+                this::copiar, this::importar, this::exportar});
+    }
+
+    private boolean datosObligatorios() {
+        return Utilidades.validar(this,
+                new javax.swing.JTextField[]{input_nit, input_razonSocial, input_telefono,
+                    input_correo, input_direccion},
+                new String[]{"NIT", "razón social", "teléfono", "correo", "dirección"});
+    }
+
+    private void limpiar() {
+        input_nit.setText("");
+        input_razonSocial.setText("");
+        input_telefono.setText("");
+        input_correo.setText("");
+        input_direccion.setText("");
+    }
+
+    private void adicionar() {
+        if (!datosObligatorios()) {
+            return;
+        }
+        Proveedor proveedor = new Proveedor(Utilidades.texto(input_nit),
+                Utilidades.texto(input_razonSocial), Utilidades.texto(input_telefono),
+                Utilidades.texto(input_correo), Utilidades.texto(input_direccion));
+        if (Almacen.buscar(Almacen.proveedores, p -> p.getNit(), proveedor.getNit()) != null) {
+            Utilidades.error(this, "Ya existe un proveedor con ese NIT.");
+            return;
+        }
+        Almacen.proveedores.add(proveedor);
+        Utilidades.info(this, "Proveedor registrado correctamente.");
+        limpiar();
+    }
+
+    private void mostrar() {
+        Utilidades.mostrar(this, "Proveedores", Almacen.proveedores);
+    }
+
+    private void buscar() {
+        String criterio = Utilidades.pedirTexto(this, "Ingrese NIT o razón social:");
+        if (criterio == null) {
+            return;
+        }
+        Utilidades.mostrar(this, "Resultados de búsqueda", Utilidades.filtrar(Almacen.proveedores,
+                p -> p.getNit() + " " + p.getRazonSocial(), criterio));
+    }
+
+    private void actualizar() {
+        String nit = Utilidades.pedirTexto(this, "NIT del proveedor a actualizar:");
+        if (nit == null) {
+            return;
+        }
+        Proveedor proveedor = Almacen.buscar(Almacen.proveedores, p -> p.getNit(), nit);
+        if (proveedor == null) {
+            Utilidades.error(this, "Proveedor no encontrado.");
+            return;
+        }
+        if (!datosObligatorios()) {
+            return;
+        }
+        proveedor.setNit(Utilidades.texto(input_nit));
+        proveedor.setRazonSocial(Utilidades.texto(input_razonSocial));
+        proveedor.setTelefono(Utilidades.texto(input_telefono));
+        proveedor.setCorreo(Utilidades.texto(input_correo));
+        proveedor.setDireccion(Utilidades.texto(input_direccion));
+        Utilidades.info(this, "Proveedor actualizado correctamente.");
+    }
+
+    private void eliminar() {
+        String nit = Utilidades.pedirTexto(this, "NIT del proveedor a eliminar:");
+        if (nit == null) {
+            return;
+        }
+        Proveedor proveedor = Almacen.buscar(Almacen.proveedores, p -> p.getNit(), nit);
+        if (proveedor == null) {
+            Utilidades.error(this, "Proveedor no encontrado.");
+            return;
+        }
+        Utilidades.confirmarEliminacion(this, () -> Almacen.proveedores.remove(proveedor),
+                proveedor.getRazonSocial());
+    }
+
+    private void ordenarAscendente() {
+        Almacen.ordenar(Almacen.proveedores, java.util.Comparator.comparing(Proveedor::getRazonSocial), true);
+        mostrar();
+    }
+
+    private void ordenarDescendente() {
+        Almacen.ordenar(Almacen.proveedores, java.util.Comparator.comparing(Proveedor::getRazonSocial), false);
+        mostrar();
+    }
+
+    private void copiar() {
+        Utilidades.copiar(this, Almacen.proveedores);
+    }
+
+    private void importar() {
+        Utilidades.importar(this, "Proveedores", Almacen.proveedores,
+                p -> new Proveedor(p[0], p[1], p.length > 2 ? p[2] : "",
+                        p.length > 3 ? p[3] : "", p.length > 4 ? p[4] : ""));
+    }
+
+    private void exportar() {
+        Utilidades.exportar(this, "Proveedores", Almacen.proveedores,
+                p -> p.getNit() + "|" + p.getRazonSocial() + "|" + p.getTelefono() + "|"
+                        + p.getCorreo() + "|" + p.getDireccion());
+    }
 
     public static void main(String args[]) {
         try {

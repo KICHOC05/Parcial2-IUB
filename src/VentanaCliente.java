@@ -1,5 +1,3 @@
-package help;
-
 /**
  *
  * @author Nazir
@@ -10,6 +8,7 @@ public class VentanaCliente extends javax.swing.JFrame {
 
     public VentanaCliente() {
         initComponents();
+        configurar();
     }
 
     @SuppressWarnings("unchecked")
@@ -236,6 +235,132 @@ public class VentanaCliente extends javax.swing.JFrame {
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
+
+    private void configurar() {
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+        setLocationRelativeTo(null);
+        Utilidades.conectar(new javax.swing.JButton[]{btn_adicionar, btn_mostrar, btn_buscar,
+            btn_actualizar, btn_eliminar, btn_ordenarAscendente, btn_ordenarDescendente,
+            btn_copiar, btn_importar, btn_exportar},
+            new Runnable[]{this::adicionar, this::mostrar, this::buscar, this::actualizar,
+                this::eliminar, this::ordenarAscendente, this::ordenarDescendente,
+                this::copiar, this::importar, this::exportar});
+    }
+
+    private boolean datosObligatorios() {
+        return Utilidades.validar(this,
+                new javax.swing.JTextField[]{input_nombre, input_apellido,
+                    input_tipoDocumento, input_numeroDocumento},
+                new String[]{"nombre", "apellido", "tipo de documento", "número de documento"});
+    }
+
+    private Cliente leerCliente() {
+        return new Cliente(Utilidades.texto(input_nombre), Utilidades.texto(input_apellido),
+                Utilidades.texto(input_tipoDocumento), Utilidades.texto(input_numeroDocumento),
+                Utilidades.texto(input_direccion), Utilidades.texto(input_telefono),
+                Utilidades.texto(input_correo));
+    }
+
+    private void limpiar() {
+        input_nombre.setText("");
+        input_apellido.setText("");
+        input_tipoDocumento.setText("");
+        input_numeroDocumento.setText("");
+        input_direccion.setText("");
+        input_telefono.setText("");
+        input_correo.setText("");
+    }
+
+    private void adicionar() {
+        if (!datosObligatorios()) {
+            return;
+        }
+        Cliente cliente = leerCliente();
+        if (Almacen.buscar(Almacen.clientes, c -> c.getNumeroDocumento(), cliente.getNumeroDocumento()) != null) {
+            Utilidades.error(this, "Ya existe un cliente con ese número de documento.");
+            return;
+        }
+        Almacen.clientes.add(cliente);
+        Utilidades.info(this, "Cliente registrado correctamente.");
+        limpiar();
+    }
+
+    private void mostrar() {
+        Utilidades.mostrar(this, "Clientes", Almacen.clientes);
+    }
+
+    private void buscar() {
+        String criterio = Utilidades.pedirTexto(this, "Ingrese nombre, apellido o documento:");
+        if (criterio == null) {
+            return;
+        }
+        Utilidades.mostrar(this, "Resultados de búsqueda", Utilidades.filtrar(Almacen.clientes,
+                c -> c.getNombre() + " " + c.getApellido() + " " + c.getNumeroDocumento(), criterio));
+    }
+
+    private void actualizar() {
+        String documento = Utilidades.pedirTexto(this, "Número de documento del cliente a actualizar:");
+        if (documento == null) {
+            return;
+        }
+        Cliente cliente = Almacen.buscar(Almacen.clientes, c -> c.getNumeroDocumento(), documento);
+        if (cliente == null) {
+            Utilidades.error(this, "Cliente no encontrado.");
+            return;
+        }
+        if (!datosObligatorios()) {
+            return;
+        }
+        Cliente dato = leerCliente();
+        cliente.setNombre(dato.getNombre());
+        cliente.setApellido(dato.getApellido());
+        cliente.setTipoDocumento(dato.getTipoDocumento());
+        cliente.setNumeroDocumento(dato.getNumeroDocumento());
+        cliente.setDireccion(dato.getDireccion());
+        cliente.setTelefono(dato.getTelefono());
+        cliente.setCorreo(dato.getCorreo());
+        Utilidades.info(this, "Cliente actualizado correctamente.");
+    }
+
+    private void eliminar() {
+        String documento = Utilidades.pedirTexto(this, "Número de documento del cliente a eliminar:");
+        if (documento == null) {
+            return;
+        }
+        Cliente cliente = Almacen.buscar(Almacen.clientes, c -> c.getNumeroDocumento(), documento);
+        if (cliente == null) {
+            Utilidades.error(this, "Cliente no encontrado.");
+            return;
+        }
+        Utilidades.confirmarEliminacion(this, () -> Almacen.clientes.remove(cliente), cliente.getNombre());
+    }
+
+    private void ordenarAscendente() {
+        Almacen.ordenar(Almacen.clientes, java.util.Comparator.comparing(Cliente::getNombre), true);
+        mostrar();
+    }
+
+    private void ordenarDescendente() {
+        Almacen.ordenar(Almacen.clientes, java.util.Comparator.comparing(Cliente::getNombre), false);
+        mostrar();
+    }
+
+    private void copiar() {
+        Utilidades.copiar(this, Almacen.clientes);
+    }
+
+    private void importar() {
+        Utilidades.importar(this, "Clientes", Almacen.clientes,
+                p -> new Cliente(p[0], p[1], p[2], p[3], p.length > 4 ? p[4] : "",
+                        p.length > 5 ? p[5] : "", p.length > 6 ? p[6] : ""));
+    }
+
+    private void exportar() {
+        Utilidades.exportar(this, "Clientes", Almacen.clientes,
+                c -> c.getNombre() + "|" + c.getApellido() + "|" + c.getTipoDocumento() + "|"
+                        + c.getNumeroDocumento() + "|" + c.getDireccion() + "|" + c.getTelefono()
+                        + "|" + c.getCorreo());
+    }
 
     public static void main(String args[]) {
         try {

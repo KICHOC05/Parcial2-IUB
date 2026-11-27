@@ -1,5 +1,3 @@
-package help;
-
 /**
  *
  * @author Nazir
@@ -10,6 +8,7 @@ public class VentanaDetallePedido extends javax.swing.JFrame {
 
     public VentanaDetallePedido() {
         initComponents();
+        configurar();
     }
 
     @SuppressWarnings("unchecked")
@@ -164,6 +163,196 @@ public class VentanaDetallePedido extends javax.swing.JFrame {
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
+
+    private javax.swing.JComboBox<Pedido> pedidoCombo;
+    private javax.swing.JComboBox<Zapato> zapatoCombo;
+
+    private void configurar() {
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+        pedidoCombo = Utilidades.combo(this, Fondo, "Pedido:", Almacen.pedidos,
+                p -> p.getNumeroPedido() + " - " + p.getCliente().getNombre());
+        zapatoCombo = Utilidades.combo(this, Fondo, "Zapato:", Almacen.zapatos,
+                z -> z.getReferencia() + " - " + z.getNombreModelo());
+        Utilidades.refrescarAlActivar(this, () -> {
+            Utilidades.recargarCombo(pedidoCombo, Almacen.pedidos);
+            Utilidades.recargarCombo(zapatoCombo, Almacen.zapatos);
+        });
+        Utilidades.conectar(new javax.swing.JButton[]{btn_adicionar, btn_mostrar, btn_buscar,
+            btn_actualizar, btn_eliminar, btn_ordenarAscendente, btn_ordenarDescendente,
+            btn_copiar, btn_importar, btn_exportar},
+            new Runnable[]{this::adicionar, this::mostrar, this::buscar, this::actualizar,
+                this::eliminar, this::ordenarAscendente, this::ordenarDescendente,
+                this::copiar, this::importar, this::exportar});
+        setLocationRelativeTo(null);
+    }
+
+    private boolean datosObligatorios() {
+        if (!Utilidades.validar(this, new javax.swing.JTextField[]{input_cantidad},
+                new String[]{"cantidad"})) {
+            return false;
+        }
+        Integer cantidad = Utilidades.entero(this, input_cantidad, "Cantidad");
+        if (cantidad == null || cantidad <= 0) {
+            Utilidades.error(this, "La cantidad debe ser mayor que cero.");
+            return false;
+        }
+        if (pedidoCombo.getSelectedItem() == null || zapatoCombo.getSelectedItem() == null) {
+            Utilidades.error(this, "Debe registrar y seleccionar un pedido y un zapato.");
+            return false;
+        }
+        return true;
+    }
+
+    private DetallePedido buscarEnPedido(Pedido pedido, String referencia) {
+        for (DetallePedido detalle : pedido.getDetalles()) {
+            if (detalle.getZapato().getReferencia().equalsIgnoreCase(referencia.trim())) {
+                return detalle;
+            }
+        }
+        return null;
+    }
+
+    private void adicionar() {
+        if (!datosObligatorios()) {
+            return;
+        }
+        Pedido pedido = (Pedido) pedidoCombo.getSelectedItem();
+        Zapato zapato = (Zapato) zapatoCombo.getSelectedItem();
+        if (buscarEnPedido(pedido, zapato.getReferencia()) != null) {
+            Utilidades.error(this, "Ese zapato ya está en el pedido; use Actualizar.");
+            return;
+        }
+        int cantidad = Utilidades.entero(this, input_cantidad, "Cantidad");
+        DetallePedido detalle = new DetallePedido(zapato, cantidad);
+        pedido.agregarDetalle(detalle);
+        Almacen.detallesPedido.add(detalle);
+        pedido.setValorEstimado(pedido.getValorEstimado() + zapato.getPrecioUnitario() * cantidad);
+        Utilidades.info(this, "Detalle agregado al pedido " + pedido.getNumeroPedido() + ".");
+        input_cantidad.setText("");
+    }
+
+    private void mostrar() {
+        Utilidades.mostrar(this, "Detalles de pedidos", Almacen.detallesPedido);
+    }
+
+    private void buscar() {
+        String criterio = Utilidades.pedirTexto(this, "Ingrese el modelo del zapato:");
+        if (criterio == null) {
+            return;
+        }
+        Utilidades.mostrar(this, "Resultados de búsqueda", Utilidades.filtrar(Almacen.detallesPedido,
+                d -> d.getZapato().getNombreModelo() + " " + d.getZapato().getReferencia(), criterio));
+    }
+
+    private void actualizar() {
+        if (pedidoCombo.getSelectedItem() == null) {
+            Utilidades.error(this, "Debe seleccionar un pedido.");
+            return;
+        }
+        String referencia = Utilidades.pedirTexto(this, "Referencia del zapato en el pedido:");
+        if (referencia == null) {
+            return;
+        }
+        Pedido pedido = (Pedido) pedidoCombo.getSelectedItem();
+        DetallePedido detalle = buscarEnPedido(pedido, referencia);
+        if (detalle == null) {
+            Utilidades.error(this, "Ese zapato no está en el pedido seleccionado.");
+            return;
+        }
+        if (!Utilidades.validar(this, new javax.swing.JTextField[]{input_cantidad},
+                new String[]{"cantidad"})) {
+            return;
+        }
+        Integer cantidad = Utilidades.entero(this, input_cantidad, "Cantidad");
+        if (cantidad == null || cantidad <= 0) {
+            Utilidades.error(this, "La cantidad debe ser mayor que cero.");
+            return;
+        }
+        double ajuste = (cantidad - detalle.getCantidad()) * detalle.getZapato().getPrecioUnitario();
+        detalle.setCantidad(cantidad);
+        pedido.setValorEstimado(pedido.getValorEstimado() + ajuste);
+        Utilidades.info(this, "Cantidad actualizada correctamente.");
+    }
+
+    private void eliminar() {
+        if (pedidoCombo.getSelectedItem() == null) {
+            Utilidades.error(this, "Debe seleccionar un pedido.");
+            return;
+        }
+        String referencia = Utilidades.pedirTexto(this, "Referencia del zapato a quitar del pedido:");
+        if (referencia == null) {
+            return;
+        }
+        Pedido pedido = (Pedido) pedidoCombo.getSelectedItem();
+        DetallePedido detalle = buscarEnPedido(pedido, referencia);
+        if (detalle == null) {
+            Utilidades.error(this, "Ese zapato no está en el pedido seleccionado.");
+            return;
+        }
+        Utilidades.confirmarEliminacion(this, () -> {
+            pedido.getDetalles().remove(detalle);
+            Almacen.detallesPedido.remove(detalle);
+            pedido.setValorEstimado(pedido.getValorEstimado()
+                    - detalle.getZapato().getPrecioUnitario() * detalle.getCantidad());
+        }, detalle.getZapato().getNombreModelo());
+    }
+
+    private void ordenarAscendente() {
+        java.util.Comparator<DetallePedido> comparador =
+                java.util.Comparator.comparing(d -> d.getZapato().getNombreModelo());
+        Almacen.detallesPedido.sort(comparador);
+        for (Pedido pedido : Almacen.pedidos) {
+            pedido.getDetalles().sort(comparador);
+        }
+        mostrar();
+    }
+
+    private void ordenarDescendente() {
+        java.util.Comparator<DetallePedido> comparador =
+                java.util.Comparator.comparing((DetallePedido d) -> d.getZapato().getNombreModelo())
+                        .reversed();
+        Almacen.detallesPedido.sort(comparador);
+        for (Pedido pedido : Almacen.pedidos) {
+            pedido.getDetalles().sort(comparador);
+        }
+        mostrar();
+    }
+
+    private void copiar() {
+        Utilidades.copiar(this, Almacen.detallesPedido);
+    }
+
+    private void importar() {
+        Utilidades.importar(this, "Detalles de pedido", Almacen.detallesPedido, p -> {
+            Pedido pedido = Almacen.buscar(Almacen.pedidos, x -> x.getNumeroPedido(),
+                    p.length > 2 ? p[2] : "");
+            Zapato zapato = Almacen.buscar(Almacen.zapatos, z -> z.getReferencia(),
+                    p.length > 1 ? p[1] : "");
+            if (pedido == null || zapato == null) {
+                return null;
+            }
+            DetallePedido detalle = new DetallePedido(zapato, Integer.parseInt(p[0]));
+            pedido.agregarDetalle(detalle);
+            pedido.setValorEstimado(pedido.getValorEstimado()
+                    + zapato.getPrecioUnitario() * detalle.getCantidad());
+            return detalle;
+        });
+    }
+
+    private void exportar() {
+        Utilidades.exportar(this, "Detalles de pedido", Almacen.detallesPedido,
+                d -> d.getCantidad() + "|" + d.getZapato().getReferencia() + "|"
+                        + pedidoDe(d).getNumeroPedido());
+    }
+
+    private Pedido pedidoDe(DetallePedido detalle) {
+        for (Pedido pedido : Almacen.pedidos) {
+            if (pedido.getDetalles().contains(detalle)) {
+                return pedido;
+            }
+        }
+        return null;
+    }
 
     public static void main(String args[]) {
         try {

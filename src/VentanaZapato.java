@@ -1,5 +1,3 @@
-package help;
-
 /**
  *
  * @author Nazir
@@ -10,6 +8,7 @@ public class VentanaZapato extends javax.swing.JFrame {
 
     public VentanaZapato() {
         initComponents();
+        configurar();
     }
 
     @SuppressWarnings("unchecked")
@@ -212,6 +211,165 @@ public class VentanaZapato extends javax.swing.JFrame {
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
+
+    private javax.swing.JComboBox<MateriaPrima> materiaCombo;
+    private final java.util.ArrayList<MateriaPrima> materiasSeleccionadas =
+            new java.util.ArrayList<MateriaPrima>();
+
+    private void configurar() {
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+        materiaCombo = Utilidades.combo(this, Fondo, "Materia prima:", Almacen.materiasPrimas,
+                m -> m.getNombre());
+        Utilidades.boton(this, "Agregar materia", () -> {
+            MateriaPrima materia = (MateriaPrima) materiaCombo.getSelectedItem();
+            if (materia == null) {
+                Utilidades.error(this, "Debe registrar y seleccionar una materia prima.");
+                return;
+            }
+            if (!materiasSeleccionadas.contains(materia)) {
+                materiasSeleccionadas.add(materia);
+            }
+            Utilidades.info(this, "Materias asignadas: " + materiasSeleccionadas.size());
+        });
+        Utilidades.refrescarAlActivar(this,
+                () -> Utilidades.recargarCombo(materiaCombo, Almacen.materiasPrimas));
+        Utilidades.conectar(new javax.swing.JButton[]{btn_adicionar, btn_mostrar, btn_buscar,
+            btn_actualizar, btn_eliminar, btn_ordenarAscendente, btn_ordenarDescendente,
+            btn_copiar, btn_importar, btn_exportar},
+            new Runnable[]{this::adicionar, this::mostrar, this::buscar, this::actualizar,
+                this::eliminar, this::ordenarAscendente, this::ordenarDescendente,
+                this::copiar, this::importar, this::exportar});
+        setLocationRelativeTo(null);
+    }
+
+    private boolean datosObligatorios() {
+        if (!Utilidades.validar(this,
+                new javax.swing.JTextField[]{input_referencia, input_nombreModelo, input_talla,
+                    input_color, input_precioUnitario},
+                new String[]{"referencia", "nombre del modelo", "talla", "color", "precio unitario"})) {
+            return false;
+        }
+        if (Utilidades.entero(this, input_talla, "Talla") == null
+                || Utilidades.decimal(this, input_precioUnitario, "Precio unitario") == null) {
+            return false;
+        }
+        return true;
+    }
+
+    private Zapato leerZapato() {
+        Zapato zapato = new Zapato(Utilidades.texto(input_referencia),
+                Utilidades.texto(input_nombreModelo), Utilidades.entero(this, input_talla, "Talla"),
+                Utilidades.texto(input_color),
+                Utilidades.decimal(this, input_precioUnitario, "Precio unitario"));
+        for (MateriaPrima materia : materiasSeleccionadas) {
+            zapato.agregarMateriaPrima(materia);
+        }
+        return zapato;
+    }
+
+    private void limpiar() {
+        input_referencia.setText("");
+        input_nombreModelo.setText("");
+        input_talla.setText("");
+        input_color.setText("");
+        input_precioUnitario.setText("");
+        materiasSeleccionadas.clear();
+    }
+
+    private void adicionar() {
+        if (!datosObligatorios()) {
+            return;
+        }
+        Zapato zapato = leerZapato();
+        if (Almacen.buscar(Almacen.zapatos, z -> z.getReferencia(), zapato.getReferencia()) != null) {
+            Utilidades.error(this, "Ya existe un zapato con esa referencia.");
+            return;
+        }
+        Almacen.zapatos.add(zapato);
+        Utilidades.info(this, "Zapato registrado correctamente.");
+        limpiar();
+    }
+
+    private void mostrar() {
+        Utilidades.mostrar(this, "Zapatos", Almacen.zapatos);
+    }
+
+    private void buscar() {
+        String criterio = Utilidades.pedirTexto(this, "Ingrese referencia, modelo o color:");
+        if (criterio == null) {
+            return;
+        }
+        Utilidades.mostrar(this, "Resultados de búsqueda", Utilidades.filtrar(Almacen.zapatos,
+                z -> z.getReferencia() + " " + z.getNombreModelo() + " " + z.getColor(), criterio));
+    }
+
+    private void actualizar() {
+        String referencia = Utilidades.pedirTexto(this, "Referencia del zapato a actualizar:");
+        if (referencia == null) {
+            return;
+        }
+        Zapato zapato = Almacen.buscar(Almacen.zapatos, z -> z.getReferencia(), referencia);
+        if (zapato == null) {
+            Utilidades.error(this, "Zapato no encontrado.");
+            return;
+        }
+        if (!datosObligatorios()) {
+            return;
+        }
+        Zapato dato = leerZapato();
+        zapato.setReferencia(dato.getReferencia());
+        zapato.setNombreModelo(dato.getNombreModelo());
+        zapato.setTalla(dato.getTalla());
+        zapato.setColor(dato.getColor());
+        zapato.setPrecioUnitario(dato.getPrecioUnitario());
+        zapato.setMateriasPrimas(dato.getMateriasPrimas());
+        Utilidades.info(this, "Zapato actualizado correctamente.");
+    }
+
+    private void eliminar() {
+        String referencia = Utilidades.pedirTexto(this, "Referencia del zapato a eliminar:");
+        if (referencia == null) {
+            return;
+        }
+        Zapato zapato = Almacen.buscar(Almacen.zapatos, z -> z.getReferencia(), referencia);
+        if (zapato == null) {
+            Utilidades.error(this, "Zapato no encontrado.");
+            return;
+        }
+        Utilidades.confirmarEliminacion(this, () -> Almacen.zapatos.remove(zapato),
+                zapato.getNombreModelo());
+    }
+
+    private void ordenarAscendente() {
+        Almacen.ordenar(Almacen.zapatos, java.util.Comparator.comparing(Zapato::getNombreModelo), true);
+        mostrar();
+    }
+
+    private void ordenarDescendente() {
+        Almacen.ordenar(Almacen.zapatos, java.util.Comparator.comparing(Zapato::getNombreModelo), false);
+        mostrar();
+    }
+
+    private void copiar() {
+        Utilidades.copiar(this, Almacen.zapatos);
+    }
+
+    private void importar() {
+        Utilidades.importar(this, "Zapatos", Almacen.zapatos, p -> {
+            Zapato zapato = new Zapato(p[0], p[1], Integer.parseInt(p[2]), p[3],
+                    Double.parseDouble(p[4]));
+            for (MateriaPrima materia : Almacen.materiasPrimas) {
+                zapato.agregarMateriaPrima(materia);
+            }
+            return zapato;
+        });
+    }
+
+    private void exportar() {
+        Utilidades.exportar(this, "Zapatos", Almacen.zapatos,
+                z -> z.getReferencia() + "|" + z.getNombreModelo() + "|" + z.getTalla() + "|"
+                        + z.getColor() + "|" + z.getPrecioUnitario());
+    }
 
     public static void main(String args[]) {
         try {

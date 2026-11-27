@@ -1,5 +1,3 @@
-package help;
-
 /**
  *
  * @author Nazir
@@ -10,6 +8,7 @@ public class VentanaBodega extends javax.swing.JFrame {
 
     public VentanaBodega() {
         initComponents();
+        configurar();
     }
 
     @SuppressWarnings("unchecked")
@@ -188,6 +187,113 @@ public class VentanaBodega extends javax.swing.JFrame {
 
         pack();
     }// </editor-fold>//GEN-END:initComponents
+
+    private void configurar() {
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+        setLocationRelativeTo(null);
+        Utilidades.conectar(new javax.swing.JButton[]{btn_adicionar, btn_mostrar, btn_buscar,
+            btn_actualizar, btn_eliminar, btn_ordenarAscendente, btn_ordenarDescendente,
+            btn_copiar, btn_importar, btn_exportar},
+            new Runnable[]{this::adicionar, this::mostrar, this::buscar, this::actualizar,
+                this::eliminar, this::ordenarAscendente, this::ordenarDescendente,
+                this::copiar, this::importar, this::exportar});
+    }
+
+    private boolean datosObligatorios() {
+        return Utilidades.validar(this,
+                new javax.swing.JTextField[]{input_codigo, input_nombre, input_ubicacion},
+                new String[]{"código", "nombre", "ubicación"});
+    }
+
+    private void limpiar() {
+        input_codigo.setText("");
+        input_nombre.setText("");
+        input_ubicacion.setText("");
+    }
+
+    private void adicionar() {
+        if (!datosObligatorios()) {
+            return;
+        }
+        Bodega bodega = new Bodega(Utilidades.texto(input_codigo), Utilidades.texto(input_nombre),
+                Utilidades.texto(input_ubicacion));
+        if (Almacen.buscar(Almacen.bodegas, b -> b.getCodigo(), bodega.getCodigo()) != null) {
+            Utilidades.error(this, "Ya existe una bodega con ese código.");
+            return;
+        }
+        Almacen.bodegas.add(bodega);
+        Utilidades.info(this, "Bodega registrada correctamente.");
+        limpiar();
+    }
+
+    private void mostrar() {
+        Utilidades.mostrar(this, "Bodegas", Almacen.bodegas);
+    }
+
+    private void buscar() {
+        String criterio = Utilidades.pedirTexto(this, "Ingrese código o nombre de la bodega:");
+        if (criterio == null) {
+            return;
+        }
+        Utilidades.mostrar(this, "Resultados de búsqueda", Utilidades.filtrar(Almacen.bodegas,
+                b -> b.getCodigo() + " " + b.getNombre() + " " + b.getUbicacion(), criterio));
+    }
+
+    private void actualizar() {
+        String codigo = Utilidades.pedirTexto(this, "Código de la bodega a actualizar:");
+        if (codigo == null) {
+            return;
+        }
+        Bodega bodega = Almacen.buscar(Almacen.bodegas, b -> b.getCodigo(), codigo);
+        if (bodega == null) {
+            Utilidades.error(this, "Bodega no encontrada.");
+            return;
+        }
+        if (!datosObligatorios()) {
+            return;
+        }
+        bodega.setCodigo(Utilidades.texto(input_codigo));
+        bodega.setNombre(Utilidades.texto(input_nombre));
+        bodega.setUbicacion(Utilidades.texto(input_ubicacion));
+        Utilidades.info(this, "Bodega actualizada correctamente.");
+    }
+
+    private void eliminar() {
+        String codigo = Utilidades.pedirTexto(this, "Código de la bodega a eliminar:");
+        if (codigo == null) {
+            return;
+        }
+        Bodega bodega = Almacen.buscar(Almacen.bodegas, b -> b.getCodigo(), codigo);
+        if (bodega == null) {
+            Utilidades.error(this, "Bodega no encontrada.");
+            return;
+        }
+        Utilidades.confirmarEliminacion(this, () -> Almacen.bodegas.remove(bodega), bodega.getNombre());
+    }
+
+    private void ordenarAscendente() {
+        Almacen.ordenar(Almacen.bodegas, java.util.Comparator.comparing(Bodega::getCodigo), true);
+        mostrar();
+    }
+
+    private void ordenarDescendente() {
+        Almacen.ordenar(Almacen.bodegas, java.util.Comparator.comparing(Bodega::getCodigo), false);
+        mostrar();
+    }
+
+    private void copiar() {
+        Utilidades.copiar(this, Almacen.bodegas);
+    }
+
+    private void importar() {
+        Utilidades.importar(this, "Bodegas", Almacen.bodegas,
+                p -> new Bodega(p[0], p[1], p.length > 2 ? p[2] : ""));
+    }
+
+    private void exportar() {
+        Utilidades.exportar(this, "Bodegas", Almacen.bodegas,
+                b -> b.getCodigo() + "|" + b.getNombre() + "|" + b.getUbicacion());
+    }
 
     public static void main(String args[]) {
         try {
